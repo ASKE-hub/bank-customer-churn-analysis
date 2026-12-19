@@ -204,3 +204,7 @@ This project demonstrates an end-to-end data analytics workflow for a customer c
 Rather than focusing only on visualization, the analysis covered the complete process from raw data integration and quality assurance through exploratory analysis and feature preparation for machine learning.
 
 The project highlights how effective data cleaning and feature engineering can improve the reliability of customer churn analysis and provide a stronger foundation for predictive modeling.
+
+## Reproducible preparation tool
+
+A standard-library CSV quality and feature-preparation CLI now accompanies the original notebook. It checks numeric/identity quality, prevents undefined balance-to-salary values, and assigns deterministic target-independent splits. See [the executable pipeline and its limitations](docs/reproducible_pipeline.md). The included fixture is synthetic; the notebook, historical statistics and model performance have not been re-executed or newly validated.

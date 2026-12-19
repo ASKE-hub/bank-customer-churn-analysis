@@ -216,3 +216,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local data and generated customer features require explicit provenance review.
+/data/
+/local-data/
+/outputs/
+*.csv
+!examples/synthetic_bank.csv
+*.xlsx
+*.xls
+*.parquet
+*.sqlite*
