@@ -139,6 +139,36 @@ class CsvAndCliTests(unittest.TestCase):
             with self.assertRaisesRegex(pipeline.InputError, "MISSING_REQUIRED_COLUMNS"):
                 pipeline.load_csv(path)
 
+    def test_row_width_mismatch_rejects_without_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "input.csv"
+            columns = [*pipeline.REQUIRED_COLUMNS, "Ignored"]
+            values = [record()[column] for column in pipeline.REQUIRED_COLUMNS]
+            for suffix in ([], ["safe", "extra"]):
+                with self.subTest(field_count=len(values + suffix)):
+                    with source.open("w", encoding="utf-8", newline="") as stream:
+                        writer = csv.writer(stream)
+                        writer.writerow(columns)
+                        writer.writerow(values + suffix)
+                    diagnostic = io.StringIO()
+                    with contextlib.redirect_stderr(diagnostic):
+                        code = pipeline.main(["--input", str(source), "--output-dir",
+                                              str(root / "result"), "--data-kind", "synthetic"])
+                    self.assertEqual(code, 1)
+                    self.assertEqual(json.loads(diagnostic.getvalue()),
+                                     {"status": "INPUT_REJECTED", "reason": "ROW_WIDTH_MISMATCH"})
+                    self.assertFalse((root / "result").exists())
+
+    def test_explicit_empty_ignored_field_is_valid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "input.csv"
+            self.write_csv(source, [record()], [*pipeline.REQUIRED_COLUMNS, "Ignored"])
+            records, _ = pipeline.load_csv(source)
+            rows, report = pipeline.prepare_records(records, data_kind="synthetic")
+            self.assertEqual(report["accepted_rows"], 1)
+            self.assertNotIn("Ignored", rows[0])
+
     def test_size_row_and_empty_limits(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "input.csv"

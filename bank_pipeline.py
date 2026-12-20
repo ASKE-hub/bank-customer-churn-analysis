@@ -183,7 +183,7 @@ def load_csv(path, *, max_bytes=MAX_BYTES, max_rows=MAX_ROWS):
         for row in reader:
             if len(records) >= max_rows:
                 raise InputError("ROW_LIMIT_EXCEEDED")
-            if None in row:
+            if None in row or any(value is None for value in row.values()):
                 raise InputError("ROW_WIDTH_MISMATCH")
             records.append({mapping[key]: value for key, value in row.items() if mapping[key] is not None})
     except (UnicodeError, csv.Error):

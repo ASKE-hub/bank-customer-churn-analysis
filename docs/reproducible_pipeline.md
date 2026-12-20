@@ -28,7 +28,10 @@ CSV is UTF-8 (BOM supported), at most 20 MiB / 50,000 rows. Headers are
 case-insensitive and whitespace-trimmed, but duplicate/ambiguous names fail.
 Required columns are CustomerId, CreditScore, Geography, Gender, Age, Tenure,
 Balance, NumOfProducts, HasCrCard, IsActiveMember, EstimatedSalary and Exited.
-Extra columns are ignored and never exported.
+Extra columns are ignored and never exported. Every row must have exactly the
+header field count, including ignored columns; short or long rows fail with
+ROW_WIDTH_MISMATCH before any output directory is created. An explicitly empty
+field is structurally valid and follows the usual missing-value rules.
 
 - IDs must be nonempty and unique. Every row for a duplicated ID is quarantined
   rather than arbitrarily keeping a potentially conflicting customer.
