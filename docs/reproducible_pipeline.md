@@ -78,3 +78,7 @@ Tests exercise zero salary, overflow/nonfinite/negative/invalid numeric values,
 duplicate and missing identities, target-independent stable splits, reordered
 input, fixed category vocabulary, sensitive-value suppression, BOM/header
 ambiguity, row/file limits, byte-reproducible CLI output and overwrite refusal.
+
+## Automated software checks
+
+Public GitHub Actions runs the standard-library synthetic regression suite and the five-row CLI demonstration on relevant pull requests and main. No packages are installed. Permissions are read-only, jobs time out after five minutes, and superseded runs are cancelled. This validates preparation behavior only; it does not train or evaluate a churn model.
