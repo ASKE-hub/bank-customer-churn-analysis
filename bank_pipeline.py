@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 import csv
+from decimal import Decimal, InvalidOperation
 import hashlib
 import io
 from itertools import islice
@@ -68,9 +69,17 @@ def _numeric(value, column):
     if number < 0:
         return None, column + ":NEGATIVE"
     if column in INTEGER_COLUMNS:
-        if not number.is_integer():
+        # Validate the original decimal, before float rounding can hide a
+        # fraction or change an integer beyond the float precision limit.
+        try:
+            exact = Decimal(raw)
+        except InvalidOperation:
+            return None, column + ":NOT_NUMERIC"
+        if exact < 0:
+            return None, column + ":NEGATIVE"
+        if exact != exact.to_integral_value():
             return None, column + ":NOT_INTEGER"
-        number = int(number)
+        number = int(exact)
     if column in BINARY_COLUMNS and number not in (0, 1):
         return None, column + ":NOT_BINARY"
     if column in {"Age", "NumOfProducts"} and number == 0:

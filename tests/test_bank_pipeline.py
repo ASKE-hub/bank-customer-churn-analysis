@@ -54,6 +54,8 @@ class FeatureTests(unittest.TestCase):
             ("Age", "", "MISSING"),
             ("Age", "0", "NOT_POSITIVE"),
             ("Tenure", "3.5", "NOT_INTEGER"),
+            ("Tenure", "-1e-400", "NEGATIVE"),
+            ("Tenure", "1e-999999999999999999999", "NOT_NUMERIC"),
             ("HasCrCard", "2", "NOT_BINARY"),
             ("Exited", "bad", "NOT_NUMERIC"),
         ]
@@ -62,6 +64,22 @@ class FeatureTests(unittest.TestCase):
                 rows, report = pipeline.prepare_records([record(**{column: value})], data_kind="synthetic")
                 self.assertEqual(rows, [])
                 self.assertEqual(report["rejection_reasons"], {column + ":" + reason: 1})
+
+    def test_integer_fields_reject_fractions_hidden_by_float_rounding(self):
+        for column, value in (("Exited", "1.00000000000000001"),
+                              ("Age", "2.99999999999999999"),
+                              ("Tenure", "1e-400")):
+            with self.subTest(column=column):
+                rows, report = pipeline.prepare_records([record(**{column: value})], data_kind="synthetic")
+                self.assertEqual(rows, [])
+                self.assertEqual(report["rejection_reasons"], {column + ":NOT_INTEGER": 1})
+
+    def test_integer_fields_preserve_exact_values_and_scientific_notation(self):
+        rows, _ = pipeline.prepare_records(
+            [record(CreditScore="9007199254740993", Tenure="5e0", Age="42.0")], data_kind="synthetic")
+        self.assertEqual(rows[0]["CreditScore"], 9007199254740993)
+        self.assertEqual(rows[0]["Tenure"], 5)
+        self.assertEqual(rows[0]["Age"], 42)
 
     def test_all_duplicate_customer_rows_are_rejected(self):
         rows, report = pipeline.prepare_records([record(), record(Exited="1"), record(CustomerId="UNIQUE")], data_kind="synthetic")

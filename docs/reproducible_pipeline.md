@@ -37,6 +37,9 @@ field is structurally valid and follows the usual missing-value rules.
   rather than arbitrarily keeping a potentially conflicting customer.
 - Numeric values must be finite and nonnegative. Age and NumOfProducts must be
   positive. Integer fields reject fractions; flags and target must be 0/1.
+  Integer validation uses the original decimal text, so float rounding cannot
+  hide a fraction or alter a large integer. Integral decimal/scientific forms
+  such as 42.0 and 5e0 remain valid; the finite numeric limit still applies.
   These are the explicit software contract, not inferred business validation.
 - FRA/French/France, DEU/German/Germany and ESP/Spanish/Spain are standardized.
   Unknown or missing categories get fixed OTHER/MISSING values and warnings.
