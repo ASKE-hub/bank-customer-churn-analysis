@@ -66,17 +66,17 @@ def _numeric(value, column):
         return None, column + ":NOT_NUMERIC"
     if not math.isfinite(number):
         return None, column + ":NONFINITE"
-    if number < 0:
+    # Check the original decimal sign: float underflow can turn a negative
+    # balance or salary into -0.0, which compares equal to zero.
+    try:
+        exact = Decimal(raw)
+    except InvalidOperation:
+        return None, column + ":NOT_NUMERIC"
+    if exact < 0:
         return None, column + ":NEGATIVE"
     if column in INTEGER_COLUMNS:
-        # Validate the original decimal, before float rounding can hide a
-        # fraction or change an integer beyond the float precision limit.
-        try:
-            exact = Decimal(raw)
-        except InvalidOperation:
-            return None, column + ":NOT_NUMERIC"
-        if exact < 0:
-            return None, column + ":NEGATIVE"
+        # Validate before float rounding can hide a fraction or change an
+        # integer beyond the float precision limit.
         if exact != exact.to_integral_value():
             return None, column + ":NOT_INTEGER"
         number = int(exact)

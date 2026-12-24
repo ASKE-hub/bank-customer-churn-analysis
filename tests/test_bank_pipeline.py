@@ -65,6 +65,28 @@ class FeatureTests(unittest.TestCase):
                 self.assertEqual(rows, [])
                 self.assertEqual(report["rejection_reasons"], {column + ":" + reason: 1})
 
+    def test_monetary_fields_reject_negative_underflow(self):
+        for column in ("Balance", "EstimatedSalary"):
+            for value in ("-1e-400", "-1e-9999"):
+                with self.subTest(column=column, value=value):
+                    rows, report = pipeline.prepare_records(
+                        [record(**{column: value})], data_kind="synthetic")
+                    self.assertEqual(rows, [])
+                    self.assertEqual(report["rejection_reasons"], {column + ":NEGATIVE": 1})
+
+    def test_monetary_fields_accept_signed_zero_and_small_positive_values(self):
+        for value in ("-0", "-0.0", "-0e-400", "0", "1e-308"):
+            with self.subTest(value=value):
+                rows, report = pipeline.prepare_records(
+                    [record(Balance=value, EstimatedSalary=value)], data_kind="synthetic")
+                self.assertEqual(report["accepted_rows"], 1)
+                self.assertTrue(math.isfinite(rows[0]["Balance"]))
+                self.assertTrue(math.isfinite(rows[0]["EstimatedSalary"]))
+                if float(value) == 0:
+                    self.assertIsNone(rows[0]["Balance_v_Sal"])
+                else:
+                    self.assertEqual(rows[0]["Balance_v_Sal"], 1.0)
+
     def test_integer_fields_reject_fractions_hidden_by_float_rounding(self):
         for column, value in (("Exited", "1.00000000000000001"),
                               ("Age", "2.99999999999999999"),

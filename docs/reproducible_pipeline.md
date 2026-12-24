@@ -36,7 +36,9 @@ field is structurally valid and follows the usual missing-value rules.
 - IDs must be nonempty and unique. Every row for a duplicated ID is quarantined
   rather than arbitrarily keeping a potentially conflicting customer.
 - Numeric values must be finite and nonnegative. Age and NumOfProducts must be
-  positive. Integer fields reject fractions; flags and target must be 0/1.
+  positive. The original decimal sign is checked before float underflow can
+  hide a negative balance or salary as -0.0; signed zero remains valid.
+  Integer fields reject fractions; flags and target must be 0/1.
   Integer validation uses the original decimal text, so float rounding cannot
   hide a fraction or alter a large integer. Integral decimal/scientific forms
   such as 42.0 and 5e0 remain valid; the finite numeric limit still applies.
