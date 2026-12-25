@@ -80,6 +80,10 @@ def _numeric(value, column):
         if exact != exact.to_integral_value():
             return None, column + ":NOT_INTEGER"
         number = int(exact)
+    elif exact > 0 and number == 0:
+        # Preserve the distinction between genuine zero and a positive amount
+        # too small for the exported float representation.
+        return None, column + ":UNDERFLOW"
     if column in BINARY_COLUMNS and number not in (0, 1):
         return None, column + ":NOT_BINARY"
     if column in {"Age", "NumOfProducts"} and number == 0:

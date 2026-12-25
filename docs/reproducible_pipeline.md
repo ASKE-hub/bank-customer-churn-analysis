@@ -38,6 +38,9 @@ field is structurally valid and follows the usual missing-value rules.
 - Numeric values must be finite and nonnegative. Age and NumOfProducts must be
   positive. The original decimal sign is checked before float underflow can
   hide a negative balance or salary as -0.0; signed zero remains valid.
+  Positive balance/salary values that round to zero are quarantined with
+  UNDERFLOW, so they cannot be mistaken for genuine zero salary or balance.
+  Representable positive subnormal values remain valid.
   Integer fields reject fractions; flags and target must be 0/1.
   Integer validation uses the original decimal text, so float rounding cannot
   hide a fraction or alter a large integer. Integral decimal/scientific forms

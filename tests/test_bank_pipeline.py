@@ -74,8 +74,18 @@ class FeatureTests(unittest.TestCase):
                     self.assertEqual(rows, [])
                     self.assertEqual(report["rejection_reasons"], {column + ":NEGATIVE": 1})
 
+    def test_monetary_fields_reject_positive_underflow(self):
+        for column in ("Balance", "EstimatedSalary"):
+            for value in ("1e-400", "1e-9999"):
+                with self.subTest(column=column, value=value):
+                    rows, report = pipeline.prepare_records(
+                        [record(**{column: value})], data_kind="synthetic")
+                    self.assertEqual(rows, [])
+                    self.assertEqual(report["rejection_reasons"], {column + ":UNDERFLOW": 1})
+                    self.assertNotIn("Balance_v_Sal:ZERO_SALARY", report["warnings"])
+
     def test_monetary_fields_accept_signed_zero_and_small_positive_values(self):
-        for value in ("-0", "-0.0", "-0e-400", "0", "1e-308"):
+        for value in ("-0", "-0.0", "-0e-400", "0", "1e-308", "5e-324"):
             with self.subTest(value=value):
                 rows, report = pipeline.prepare_records(
                     [record(Balance=value, EstimatedSalary=value)], data_kind="synthetic")
