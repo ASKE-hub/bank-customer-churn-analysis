@@ -1,0 +1,37 @@
+name: Synthetic preparation checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - '*.py'
+      - 'tests/**'
+      - 'examples/synthetic_bank.csv'
+      - 'docs/reproducible_pipeline.md'
+      - '.github/workflows/synthetic-checks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: synthetic-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Verify Python and run synthetic regression tests
+        run: |
+          python3 --version
+          python3 -B -m unittest discover -s tests -v
+      - name: Execute synthetic preparation and verify report
+        run: |
+          python3 -B bank_pipeline.py --input examples/synthetic_bank.csv --output-dir "$RUNNER_TEMP/bank-synthetic" --data-kind synthetic
+          python3 -c 'import json,os,pathlib; x=json.loads((pathlib.Path(os.environ["RUNNER_TEMP"])/"bank-synthetic"/"quality.json").read_text()); assert x["accepted_rows"]==5 and x["rejected_rows"]==0 and x["model_trained"] is False'
