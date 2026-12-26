@@ -48,9 +48,12 @@ field is structurally valid and follows the usual missing-value rules.
   These are the explicit software contract, not inferred business validation.
 - FRA/French/France, DEU/German/Germany and ESP/Spanish/Spain are standardized.
   Unknown or missing categories get fixed OTHER/MISSING values and warnings.
-- Balance_v_Sal uses balance divided by positive salary. Zero salary or numeric
-  overflow produces a missing ratio and an explicit unavailable indicator,
-  never infinity. No row-derived median or outlier clipping is fitted.
+- Balance_v_Sal uses balance divided by positive salary. Zero salary, numeric
+  overflow or a positive ratio rounded to zero produces a missing ratio and an
+  explicit unavailable indicator. Ratio underflow emits UNDERFLOW_RESULT;
+  genuine zero balance and representable positive subnormal ratios remain
+  available. No infinity is exported. No row-derived median or outlier clipping
+  is fitted.
 - CustomerId and Surname are not exported. Exited and Split are metadata
   columns, explicitly excluded from FEATURE_COLUMNS.
 

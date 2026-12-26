@@ -46,6 +46,29 @@ class FeatureTests(unittest.TestCase):
             if isinstance(value, float):
                 self.assertTrue(math.isfinite(value))
 
+    def test_ratio_underflow_is_unavailable_without_rejecting_valid_inputs(self):
+        rows, report = pipeline.prepare_records(
+            [record(Balance="1e-308", EstimatedSalary="1e308")], data_kind="synthetic")
+        self.assertEqual(report["accepted_rows"], 1)
+        self.assertEqual(report["rejected_rows"], 0)
+        self.assertEqual(rows[0]["Balance"], 1e-308)
+        self.assertEqual(rows[0]["EstimatedSalary"], 1e308)
+        self.assertIsNone(rows[0]["Balance_v_Sal"])
+        self.assertEqual(rows[0]["Balance_v_Sal_Unavailable"], 1)
+        self.assertEqual(report["warnings"], {"Balance_v_Sal:UNDERFLOW_RESULT": 1})
+
+    def test_ratio_genuine_zero_and_representable_subnormal_remain_available(self):
+        for balance, salary, expected in (("0", "1e308", 0.0),
+                                          ("-0", "1e308", 0.0),
+                                          ("1e-308", "2", 5e-309),
+                                          ("5e-324", "1", 5e-324)):
+            with self.subTest(balance=balance, salary=salary):
+                rows, report = pipeline.prepare_records(
+                    [record(Balance=balance, EstimatedSalary=salary)], data_kind="synthetic")
+                self.assertEqual(rows[0]["Balance_v_Sal"], expected)
+                self.assertEqual(rows[0]["Balance_v_Sal_Unavailable"], 0)
+                self.assertEqual(report["warnings"], {})
+
     def test_invalid_numeric_values_are_quarantined(self):
         cases = [
             ("EstimatedSalary", "-999999", "NEGATIVE"),

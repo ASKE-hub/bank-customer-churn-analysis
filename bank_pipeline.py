@@ -137,6 +137,10 @@ def prepare_records(records, *, data_kind):
         if ratio is not None and not math.isfinite(ratio):
             ratio = None
             warnings["Balance_v_Sal:NONFINITE_RESULT"] += 1
+        elif ratio == 0 and balance > 0:
+            # Positive operands can produce a false zero after float division.
+            ratio = None
+            warnings["Balance_v_Sal:UNDERFLOW_RESULT"] += 1
         feature["Balance_v_Sal"] = ratio
         feature["Balance_v_Sal_Unavailable"] = int(ratio is None)
         if salary == 0:
