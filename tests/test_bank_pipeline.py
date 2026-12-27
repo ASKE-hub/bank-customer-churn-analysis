@@ -233,6 +233,24 @@ class CsvAndCliTests(unittest.TestCase):
                                      {"status": "INPUT_REJECTED", "reason": "ROW_WIDTH_MISMATCH"})
                     self.assertFalse((root / "result").exists())
 
+    def test_nul_csv_rejected_before_output_without_raw_diagnostics(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "input.csv"
+            for column in ("CustomerId", "Geography", "Ignored"):
+                with self.subTest(column=column):
+                    output = root / column
+                    self.write_csv(source, [record(**{column: "SENSITIVE\x00VALUE"})],
+                                   [*pipeline.REQUIRED_COLUMNS, "Ignored"])
+                    diagnostic = io.StringIO()
+                    with contextlib.redirect_stderr(diagnostic), contextlib.redirect_stdout(io.StringIO()):
+                        code = pipeline.main(["--input", str(source), "--output-dir",
+                                              str(output), "--data-kind", "synthetic"])
+                    self.assertEqual(code, 1)
+                    self.assertEqual(json.loads(diagnostic.getvalue()),
+                                     {"status": "INPUT_REJECTED", "reason": "INVALID_CSV"})
+                    self.assertFalse(output.exists())
+
     def test_explicit_empty_ignored_field_is_valid(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "input.csv"

@@ -182,6 +182,10 @@ def load_csv(path, *, max_bytes=MAX_BYTES, max_rows=MAX_ROWS):
         raw = stream.read(max_bytes + 1)
     if len(raw) > max_bytes:
         raise InputError("INPUT_SIZE_LIMIT_EXCEEDED")
+    # NUL bytes indicate malformed text, including in ignored fields. Reject
+    # before parsing can silently treat them as valid identity/category text.
+    if b"\x00" in raw:
+        raise InputError("INVALID_CSV")
     try:
         reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
         headers = reader.fieldnames or []

@@ -24,7 +24,10 @@ I/O errors exit 1. Reasons are fixed codes, never raw row values or local paths.
 
 ## Input contract and transformations
 
-CSV is UTF-8 (BOM supported), at most 20 MiB / 50,000 rows. Headers are
+CSV is UTF-8 (BOM supported), at most 20 MiB / 50,000 rows. NUL bytes anywhere
+in the file, including ignored fields, fail with INVALID_CSV before output
+creation; they are never silently stripped or treated as category/identity text.
+Headers are
 case-insensitive and whitespace-trimmed, but duplicate/ambiguous names fail.
 Required columns are CustomerId, CreditScore, Geography, Gender, Age, Tenure,
 Balance, NumOfProducts, HasCrCard, IsActiveMember, EstimatedSalary and Exited.
