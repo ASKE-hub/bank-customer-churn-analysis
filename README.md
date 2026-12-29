@@ -208,3 +208,5 @@ The project highlights how effective data cleaning and feature engineering can i
 ## Reproducible preparation tool
 
 A standard-library CSV quality and feature-preparation CLI now accompanies the original notebook. It checks numeric/identity quality, prevents undefined balance-to-salary values, and assigns deterministic target-independent splits. See [the executable pipeline and its limitations](docs/reproducible_pipeline.md). The included fixture is synthetic; the notebook, historical statistics and model performance have not been re-executed or newly validated.
+
+If an output write fails, the CLI returns `IO_FAILED` and attempts to remove its newly created files and directory so the run can be retried. Cleanup is best effort: permission or filesystem failures may leave artifacts; treat any failed run as incomplete. Existing output directories are always refused.

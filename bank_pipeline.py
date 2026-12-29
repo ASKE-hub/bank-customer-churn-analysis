@@ -227,11 +227,25 @@ def main(argv=None):
         features, report = prepare_records(records, data_kind=args.data_kind)
         report["source_sha256"] = fingerprint
         args.output_dir.mkdir(parents=True, exist_ok=False)
-        with (args.output_dir / "features.csv").open("w", encoding="utf-8", newline="") as stream:
-            writer = csv.DictWriter(stream, fieldnames=OUTPUT_COLUMNS)
-            writer.writeheader()
-            writer.writerows(features)
-        (args.output_dir / "quality.json").write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+        try:
+            with (args.output_dir / "features.csv").open("w", encoding="utf-8", newline="") as stream:
+                writer = csv.DictWriter(stream, fieldnames=OUTPUT_COLUMNS)
+                writer.writeheader()
+                writer.writerows(features)
+            (args.output_dir / "quality.json").write_text(json.dumps(report, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
+        except OSError:
+            # Only remove artifacts from the directory this invocation created.
+            # Never recurse or clean up a pre-existing output directory.
+            for filename in ("features.csv", "quality.json"):
+                try:
+                    (args.output_dir / filename).unlink(missing_ok=True)
+                except OSError:
+                    pass
+            try:
+                args.output_dir.rmdir()
+            except OSError:
+                pass
+            raise
     except InputError as error:
         print(json.dumps({"status": "INPUT_REJECTED", "reason": str(error)}), file=sys.stderr)
         return 1

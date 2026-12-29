@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 import bank_pipeline as pipeline
 
@@ -290,6 +291,37 @@ class CsvAndCliTests(unittest.TestCase):
             self.assertNotIn(str(root), report)
             with contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(pipeline.main(["--input", str(source), "--output-dir", str(root/"one"), "--data-kind", "synthetic"]), 1)
+
+    def test_failed_output_write_removes_partial_artifacts_and_allows_retry(self):
+        for failed_file in ("features.csv", "quality.json"):
+            with self.subTest(failed_file=failed_file), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                source, output = root / "input.csv", root / "result"
+                self.write_csv(source, [record()])
+                argv = ["--input", str(source), "--output-dir", str(output),
+                        "--data-kind", "synthetic"]
+
+                def fail_csv(writer, rows):
+                    writer.writerow(rows[0])
+                    raise OSError("PRIVATE_FAILURE_DETAIL")
+
+                def fail_json(path, text, **kwargs):
+                    with path.open("w", encoding="utf-8") as stream:
+                        stream.write(text[:10])
+                    raise OSError("PRIVATE_FAILURE_DETAIL")
+
+                patch = (mock.patch.object(csv.DictWriter, "writerows", fail_csv)
+                         if failed_file == "features.csv" else
+                         mock.patch.object(Path, "write_text", fail_json))
+                diagnostic, stdout = io.StringIO(), io.StringIO()
+                with patch, contextlib.redirect_stderr(diagnostic), contextlib.redirect_stdout(stdout):
+                    self.assertEqual(pipeline.main(argv), 1)
+                self.assertEqual(json.loads(diagnostic.getvalue()), {"status": "IO_FAILED"})
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertFalse(output.exists())
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(pipeline.main(argv), 0)
+                self.assertEqual(json.loads((output / "quality.json").read_text())["accepted_rows"], 1)
 
     def test_quarantine_exit_code_and_no_raw_values_in_report(self):
         with tempfile.TemporaryDirectory() as tmp:
