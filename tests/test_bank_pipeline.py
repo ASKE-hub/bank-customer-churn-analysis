@@ -323,6 +323,48 @@ class CsvAndCliTests(unittest.TestCase):
                     self.assertEqual(pipeline.main(argv), 0)
                 self.assertEqual(json.loads((output / "quality.json").read_text())["accepted_rows"], 1)
 
+    def test_failed_cleanup_preserves_incomplete_output_and_refuses_retry(self):
+        for failure in ("unlink", "rmdir", "unrelated_file"):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                source, output = root / "input.csv", root / "result"
+                self.write_csv(source, [record()])
+                argv = ["--input", str(source), "--output-dir", str(output),
+                        "--data-kind", "synthetic"]
+
+                def fail_write(writer, rows):
+                    writer.writerow(rows[0])
+                    if failure == "unrelated_file":
+                        (output / "keep.txt").write_text("SYNTHETIC_SENTINEL", encoding="utf-8")
+                    raise OSError("PRIVATE_WRITE_DETAIL")
+
+                cleanup_patch = (
+                    mock.patch.object(Path, failure, side_effect=OSError("PRIVATE_CLEANUP_DETAIL"))
+                    if failure != "unrelated_file" else contextlib.nullcontext())
+                diagnostic, stdout = io.StringIO(), io.StringIO()
+                with mock.patch.object(csv.DictWriter, "writerows", fail_write), cleanup_patch, \
+                        contextlib.redirect_stderr(diagnostic), contextlib.redirect_stdout(stdout):
+                    self.assertEqual(pipeline.main(argv), 1)
+                self.assertEqual(json.loads(diagnostic.getvalue()), {"status": "IO_FAILED"})
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertTrue(output.is_dir())
+                if failure == "unlink":
+                    self.assertGreater((output / "features.csv").stat().st_size, 0)
+                elif failure == "rmdir":
+                    self.assertEqual(list(output.iterdir()), [])
+                else:
+                    self.assertEqual((output / "keep.txt").read_text(), "SYNTHETIC_SENTINEL")
+                    self.assertEqual({p.name for p in output.iterdir()}, {"keep.txt"})
+
+                before = {p.name: p.read_bytes() for p in output.iterdir()}
+                diagnostic, stdout = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stderr(diagnostic), contextlib.redirect_stdout(stdout):
+                    self.assertEqual(pipeline.main(argv), 1)
+                self.assertEqual(json.loads(diagnostic.getvalue()),
+                                 {"status": "INPUT_REJECTED", "reason": "OUTPUT_ALREADY_EXISTS"})
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertEqual({p.name: p.read_bytes() for p in output.iterdir()}, before)
+
     def test_quarantine_exit_code_and_no_raw_values_in_report(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
