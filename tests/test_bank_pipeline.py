@@ -261,6 +261,41 @@ class CsvAndCliTests(unittest.TestCase):
             self.assertEqual(report["accepted_rows"], 1)
             self.assertNotIn("Ignored", rows[0])
 
+    def test_input_failures_are_private_leave_no_output_and_allow_repair(self):
+        for failure in ("missing", "read_error", "invalid_utf8", "unterminated_quote"):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                source, output = root / "PRIVATE_SOURCE_NAME.csv", root / "result"
+                self.write_csv(source, [record()])
+                valid_bytes = source.read_bytes()
+                if failure == "missing":
+                    source.unlink()
+                elif failure == "invalid_utf8":
+                    source.write_bytes(valid_bytes + b"PRIVATE_ROW_DETAIL\xff\n")
+                elif failure == "unterminated_quote":
+                    source.write_bytes(valid_bytes + b'"PRIVATE_ROW_DETAIL\n')
+                before = source.read_bytes() if source.exists() else None
+                read_patch = (
+                    mock.patch.object(Path, "open", side_effect=OSError("PRIVATE_READ_DETAIL"))
+                    if failure == "read_error" else contextlib.nullcontext())
+                argv = ["--input", str(source), "--output-dir", str(output),
+                        "--data-kind", "synthetic"]
+                diagnostic, stdout = io.StringIO(), io.StringIO()
+                with read_patch, contextlib.redirect_stderr(diagnostic), contextlib.redirect_stdout(stdout):
+                    self.assertEqual(pipeline.main(argv), 1)
+                expected = ({"status": "IO_FAILED"} if failure in {"missing", "read_error"}
+                            else {"status": "INPUT_REJECTED", "reason": "INVALID_CSV"})
+                self.assertEqual(json.loads(diagnostic.getvalue()), expected)
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertFalse(output.exists())
+                self.assertEqual(source.read_bytes() if source.exists() else None, before)
+
+                source.write_bytes(valid_bytes)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(pipeline.main(argv), 0)
+                report = json.loads((output / "quality.json").read_text())
+                self.assertEqual((report["accepted_rows"], report["rejected_rows"]), (1, 0))
+
     def test_size_row_and_empty_limits(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "input.csv"
