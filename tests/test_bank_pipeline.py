@@ -413,6 +413,52 @@ class CsvAndCliTests(unittest.TestCase):
             self.assertNotIn("SENSITIVE_ID", json.dumps(report))
             self.assertNotIn("secret-value", json.dumps(report))
 
+    def test_all_quarantined_cli_exports_schema_and_complete_private_diagnostics(self):
+        cases = (
+            ([record(CustomerId="SENSITIVE_DUPLICATE"),
+              record(CustomerId="SENSITIVE_DUPLICATE", Exited="1")],
+             {"CustomerId:DUPLICATE": 2}),
+            ([record(CustomerId="SENSITIVE_ID", Age="PRIVATE_INVALID_VALUE",
+                     EstimatedSalary="-1")],
+             {"Age:NOT_NUMERIC": 1, "EstimatedSalary:NEGATIVE": 1}),
+        )
+        for records, reasons in cases:
+            with self.subTest(reasons=reasons), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                source, output = root / "input.csv", root / "result"
+                self.write_csv(source, records)
+                original = source.read_bytes()
+                diagnostic, stdout = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stderr(diagnostic), contextlib.redirect_stdout(stdout):
+                    code = pipeline.main(["--input", str(source), "--output-dir", str(output),
+                                          "--data-kind", "synthetic"])
+                self.assertEqual(code, 2)
+                self.assertEqual(diagnostic.getvalue(), "")
+                self.assertEqual(json.loads(stdout.getvalue()),
+                                 {"status": "QUARANTINED_ROWS", "accepted_rows": 0,
+                                  "rejected_rows": len(records)})
+                with (output / "features.csv").open(encoding="utf-8", newline="") as stream:
+                    reader = csv.DictReader(stream)
+                    self.assertEqual(reader.fieldnames, list(pipeline.OUTPUT_COLUMNS))
+                    self.assertEqual(list(reader), [])
+                report = json.loads((output / "quality.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["input_rows"], len(records))
+                self.assertEqual(report["accepted_rows"], 0)
+                self.assertEqual(report["rejected_rows"], len(records))
+                self.assertEqual(report["rejection_reasons"], reasons)
+                self.assertEqual(report["warnings"], {})
+                self.assertEqual(report["split_rows"], {part: 0 for part in ("train", "validation", "test")})
+                self.assertEqual(report["split_target_counts"],
+                                 {part: {"0": 0, "1": 0} for part in ("train", "validation", "test")})
+                self.assertEqual(report["data_kind"], "synthetic")
+                self.assertFalse(report["model_trained"])
+                self.assertEqual(source.read_bytes(), original)
+                exported = stdout.getvalue() + diagnostic.getvalue()
+                for path in output.iterdir():
+                    exported += path.read_text(encoding="utf-8")
+                for private in ("SENSITIVE_DUPLICATE", "SENSITIVE_ID", "PRIVATE_INVALID_VALUE", str(root)):
+                    self.assertNotIn(private, exported)
+
     def test_demo_fixture_declared_synthetic(self):
         fixture = Path(__file__).resolve().parents[1]/"examples"/"synthetic_bank.csv"
         records, _ = pipeline.load_csv(fixture)
