@@ -1,5 +1,7 @@
 # Bank Customer Churn Analysis
 
+This portfolio preserves the original exploratory notebook and figures. Dataset sizes, percentages and descriptive statistics below are historical notebook findings; the source workbook is absent and these values have not been independently recomputed. They do not establish predictive performance. The [reproducible preparation tool](docs/reproducible_pipeline.md) is validated with synthetic software tests only and trains no model.
+
 ## Project Overview
 
 This project analyzes customer banking data to identify patterns associated with customer churn and understand which customer characteristics may be linked to account closure.
@@ -18,7 +20,7 @@ The analysis covers the full data analytics workflow, including data integration
 
 ## Dataset
 
-The final dataset contains **10,004 customer records and 14 columns**.
+The original analysis reported a final dataset of **10,004 customer records and 14 columns**. This describes the historical workbook, not the included five-row synthetic test fixture.
 
 Key variables include:
 
@@ -73,13 +75,15 @@ Missing values were treated according to data type:
 * Categorical missing values → `MISSING`
 * Numeric missing values → median imputation
 
+This describes the original exploratory workflow. For predictive use, learn medians from training data only, after choosing a justified train/validation/test design. The stateless CLI instead quarantines missing numeric inputs and fits no imputer.
+
 Country labels in `Geography` were also standardized to ensure that different representations of the same country were treated as a single category.
 
 ## Exploratory Data Analysis
 
 The target variable was analyzed to understand the overall churn distribution.
 
-The dataset contained approximately **20.37% churned customers**, meaning the majority of customers remained with the bank.
+The original analysis reported approximately **20.37% churned customers** in its cleaned dataset, meaning the majority were labeled as remaining with the bank. This historical descriptive percentage is not a model score or a verified future churn rate.
 
 ### Categorical Analysis
 
@@ -115,6 +119,8 @@ These visualizations helped identify distributions, differences between churners
 
 A new feature called `Balance_v_Sal` was created:
 
+The following expression documents the original notebook calculation. For reproducible preparation, use the CLI's guarded ratio: zero salary, overflow and ratio underflow produce an unavailable value with diagnostics. Do not reuse the unguarded expression as a production transform.
+
 ```python
 modelling_df["Balance_v_Sal"] = (
     modelling_df["Balance"] /
@@ -140,6 +146,8 @@ Dummy variables were created for categorical features to make them suitable for 
 
 The dataset was then structured around the target variable `Exited` and the selected customer features.
 
+These historical preparation steps are not a validated predictive pipeline. Before modeling, verify public source provenance and reuse rights, define prediction timing and the churn target horizon, and confirm that every feature is available at prediction time, before the target observation window. Choose a split appropriate to those observations; the CLI's identity-based allocation alone does not establish temporal validity. Fit imputation, encoding, scaling and feature selection using training data only, then apply the fitted transforms to validation/test data. Exclude `CustomerId`, `Surname`, `Exited` and `Split` from model inputs. No held-out evaluation is reported here.
+
 ## Key Data Quality Findings
 
 Several important data-quality issues were identified during the project:
@@ -153,7 +161,7 @@ Several important data-quality issues were identified during the project:
 
 ## Key Findings
 
-* Approximately **20.37%** of customers in the cleaned dataset were classified as churners.
+* The original exploratory analysis reported approximately **20.37%** of customers in its cleaned dataset labeled as churners; this has not been independently reproduced.
 * Customer churn was analyzed across demographic, financial, and account-related characteristics.
 * Data preparation revealed several inconsistencies that could have affected the accuracy of downstream analysis.
 * Feature engineering provided additional information about the relationship between customer balance and estimated salary.
